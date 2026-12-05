@@ -1718,3 +1718,9 @@ committed or pushed. Re-create or discard deliberately:
 ### Momentum via options (synthetic Black-Scholes, Nifty 100, Rs1L, calls/puts/both, run on Actions)
 - 0 of 24 variants pass. Last 3 years (P3) loses -42% to -100% in every call/put/both variant. Several accounts wiped out (equity ~0 or below).
 - Big P1/P2 wins (+100% to +5000%) are lottery-like and not repeatable; puts on weak stocks lose in P2 and P3. Lot sizes ignored (flatters result). Not adopted.
+
+### Nifty options on REAL NSE bhavcopy prices (2018-2026, Rs1L, defined-risk selling vs long straddle) - run on Actions
+- Data: `scripts/nse_options_data.py` (free NSE F&O bhavcopy, old + UDiFF formats; expiry-day SETTLE_PR is the underlying's final settlement, not the option price - bug found and fixed), `scripts/nifty_options_backtest.py`, workflow `nifty-options-backtest.yml`.
+- 40 variants (iron condor, put credit spread, long straddle control; 7 vs 30 DTE; k 1.0/1.5; expiry vs 50%/100% manage; slippage 1 vs 2 pts; risk 5%/trade).
+- Result: 0 robust. Only 1 of 40 passes (condor 30DTE k1.5 manage, slip 1pt) and it fails at slip 2pt. Weekly (7DTE) selling blows up (RUIN) in 10 of 24 variants. Long straddle loses in every variant (-5% to -30% per period). 2018-2020 (Covid) hurts every seller.
+- Selling at 30DTE far out (k1.5) is positive in 2021-2026 (+5% to +130% per period) but slightly negative/flat in 2018-2020. Fractional lots assumed; real Nifty lot = 65.
