@@ -1,0 +1,17 @@
+name: momentum options test (synthetic)
+
+# Read-only, NO secrets, our own code only. Synthetic Black-Scholes test of momentum traded with long calls and puts at Rs1,00,000.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -u scripts/momentum_options_test.py
