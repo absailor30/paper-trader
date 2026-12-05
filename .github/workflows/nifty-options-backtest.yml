@@ -17,7 +17,13 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: data/nifty_opts.csv.gz
-          key: nse-fo-v2-${{ github.run_id }}
-          restore-keys: nse-fo-v2-
+          key: nse-fo-v3-${{ github.run_id }}
+          restore-keys: nse-fo-v3-
       - run: python -u scripts/nse_options_data.py
       - run: python -u scripts/nifty_options_backtest.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nifty-opts-data
+          path: data/nifty_opts.csv.gz
+          retention-days: 7

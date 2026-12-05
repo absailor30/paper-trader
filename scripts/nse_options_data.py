@@ -50,7 +50,7 @@ def reduce_day(rows, d: date):
     as the day's spot and turn the expiring rows into intrinsic values. Otherwise spot comes from put-call parity (S = C - P + K*exp(-rT)) on the
     nearest expiry with >= 3 days left. Keeps near-the-money strikes and near expiries."""
     live = [r for r in rows if r["expiry"] >= d and r["settle"] > 0]
-    expiring = sorted(r["settle"] for r in rows if r["expiry"] == d)
+    expiring = sorted(r["settle"] for r in rows if r["expiry"] == d and r["settle"] > 0)
     if expiring:
         spot = expiring[len(expiring) // 2]
         fixed = []

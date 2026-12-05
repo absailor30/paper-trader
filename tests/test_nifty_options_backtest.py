@@ -97,3 +97,11 @@ def test_expired_unlisted_leg_is_worth_zero_on_expiry_day():
     D = _chain("calm", vol=0.08, seed=2)
     r = b.simulate(D, "straddle_long", 7, 1.0, "expiry", 0.0)
     assert 0.2 < np.mean([t > 0 for t in r["trades"]]) < 0.8     # a fair-priced straddle on a random walk is not a 90% winner
+
+
+def test_expiry_day_with_unlisted_zero_rows_does_not_crash():
+    d = date(2025, 1, 9)
+    rows = [{"expiry": d, "strike": float(k), "typ": t, "settle": 24210.0 if k == 24200 else 0.0, "oi": 1, "vol": 1, "lot": ""}
+            for k in (24000, 24200) for t in ("CE", "PE")]
+    out = dl.reduce_day(rows, d)
+    assert out and all(abs(r["spot"] - 24210) < 1e-6 for r in out)
