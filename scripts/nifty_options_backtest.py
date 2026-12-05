@@ -111,7 +111,7 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
                 costs += c
                 trades.append((cash - trade["cash0"]) / trade["cash0"])
                 trade = None
-        if trade is None and d != days[-1]:
+        if trade is None and d != days[-1] and cash >= 0.2 * capital:      # below 20% of the starting account = ruined, stop trading
             cands = [(e, (e - d).days) for e in ch if (e - d).days >= max(3, 0.6 * dte)]
             if cands:
                 e = min(cands, key=lambda x: abs(x[1] - dte))[0]
@@ -158,7 +158,7 @@ def run_grid(D, nf, strats=("condor", "put_spread", "straddle_long"), dtes=(7, 3
                 for ex in exits:
                     for sl in slips:
                         r = simulate(D, s, dte, k, ex, sl)
-                        row = {"strat": s, "dte": dte, "k": k, "exit": ex, "slip": sl, "n": len(r["trades"]), "cost": r["cost_pct_yr"], "pass": True,
+                        row = {"strat": s, "dte": dte, "k": k, "exit": ex, "slip": sl, "n": len(r["trades"]), "cost": r["cost_pct_yr"], "pass": True, "ruin": bool(r["curve"].min() < 0.2 * 100_000),
                                "win": 100 * float(np.mean([t > 0 for t in r["trades"]])) if r["trades"] else 0.0,
                                "worst": 100 * min(r["trades"]) if r["trades"] else 0.0}
                         for p in range(3):
@@ -174,9 +174,12 @@ def report(rows, edges, nf, lot, log=print):
     log("Periods: " + ", ".join(f"{pd.Timestamp(edges[i]).date()}->{pd.Timestamp(edges[i + 1]).date()}" for i in range(3)))
     for r in rows:
         cells = " | ".join(f"P{p + 1} {r[f'P{p + 1}'][0]:+7.1f}% (DD {r[f'P{p + 1}'][1]:6.1f})" for p in range(3))
-        log(f"{r['strat']:13s} dte {r['dte']:2d} k {r['k']:.1f} {r['exit']:6s} slip {r['slip']:.0f}pt: {cells} | trades {r['n']:3d} win {r['win']:3.0f}% worst {r['worst']:6.1f}% costs {r['cost']:4.1f}%/yr | {'PASS' if r['pass'] else 'no'}")
+        log(f"{'RUIN ' if r['ruin'] else ''}{r['strat']:13s} dte {r['dte']:2d} k {r['k']:.1f} {r['exit']:6s} slip {r['slip']:.0f}pt: {cells} | trades {r['n']:3d} win {r['win']:3.0f}% worst {r['worst']:6.1f}% costs {r['cost']:4.1f}%/yr | {'PASS' if r['pass'] else 'no'}")
+    keys = {(r["strat"], r["dte"], r["k"], r["exit"]) for r in rows}
+    robust = [k for k in sorted(keys) if all(r["pass"] for r in rows if (r["strat"], r["dte"], r["k"], r["exit"]) == k)]
+    log(f"\nROBUST (pass at every slippage level): {robust if robust else 'none'}")
     log(f"\nPassing {sum(r['pass'] for r in rows)} of {len(rows)} (positive in all 3 periods and no drawdown beyond -30%). Latest Nifty lot size in data: {lot}. "
-        f"Fractional lots assumed; REAL prices, 7 years, {len(rows)} variants tried on one dataset, risk 5%/trade, entries at settlement prices.")
+        f"Fractional lots assumed; REAL prices, 7 years, {len(rows)} variants tried on one dataset, risk 5%/trade, trading stops below 20% of capital (RUIN), entries at settlement prices.")
 
 
 def main(path="data/nifty_opts.csv.gz"):
