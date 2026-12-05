@@ -1714,3 +1714,7 @@ committed or pushed. Re-create or discard deliberately:
 - Nifty 500 (460 stocks, survivorship-inflated): Rs1L passes 6/6 (costs 8-12%/yr). Rs10k passes only top5/top10 with Rs0 brokerage; with Rs20/order it fails (costs 19-31%/yr, P1 -3% to -40%).
 - Nifty 100 (96 stocks, less survivorship): 0/12 pass at either capital; last 3 years (P3) -8% to +33%, mostly behind benchmarks.
 - Verdict: edge exists only in the survivorship-prone universe; Rs10k is fee-killed unless brokerage is zero. Not adopted.
+
+### Momentum via options (synthetic Black-Scholes, Nifty 100, Rs1L, calls/puts/both, run on Actions)
+- 0 of 24 variants pass. Last 3 years (P3) loses -42% to -100% in every call/put/both variant. Several accounts wiped out (equity ~0 or below).
+- Big P1/P2 wins (+100% to +5000%) are lottery-like and not repeatable; puts on weak stocks lose in P2 and P3. Lot sizes ignored (flatters result). Not adopted.
