@@ -34,7 +34,7 @@ def test_reduce_day_spot_from_put_call_parity_and_band():
         rows += [{"expiry": date(2025, 1, 9), "strike": float(k), "typ": "CE", "settle": max(24200 - k, 0) + 50.0, "oi": 1, "vol": 1, "lot": ""},
                  {"expiry": date(2025, 1, 9), "strike": float(k), "typ": "PE", "settle": max(k - 24200, 0) + 50.0, "oi": 1, "vol": 1, "lot": ""}]
     out = dl.reduce_day(rows, d)
-    assert abs(out[0]["spot"] - 24200) < 1 and 30000 not in {r["strike"] for r in out}
+    assert abs(out[0]["spot"] - 24200) < 40 and 30000 not in {r["strike"] for r in out}
 
 
 def _chain(path, vol=0.15, n=140, seed=1, drift=0.0, pvol=None):
@@ -78,3 +78,22 @@ def test_straddle_control_loses_to_costs_in_a_flat_market_and_grid_report(capsys
     rows, edges = b.run_grid(D, nf, strats=("put_spread",), dtes=(7,), ks=(1.0,), exits=("expiry",), slips=(1.0,))
     b.report(rows, edges, nf, D["lot"])
     assert "Passing" in capsys.readouterr().out and len(rows) == 1
+
+
+def test_expiry_day_uses_final_settlement_price_as_spot_and_intrinsic_values():
+    d = date(2025, 1, 9)                     # real NSE files: SETTLE_PR of every expiring contract is the underlying's final settlement price
+    rows = []
+    for k in (23500, 24000, 24200, 24500):
+        for typ in ("CE", "PE"):
+            rows.append({"expiry": d, "strike": float(k), "typ": typ, "settle": 24210.0, "oi": 1, "vol": 1, "lot": ""})
+    out = dl.reduce_day(rows, d)
+    assert all(abs(r["spot"] - 24210) < 1e-6 for r in out)
+    ce = {r["strike"]: r["settle"] for r in out if r["typ"] == "CE"}
+    pe = {r["strike"]: r["settle"] for r in out if r["typ"] == "PE"}
+    assert ce[24000.0] == 210 and 24500.0 not in ce and pe[24500.0] == 290 and 24000.0 not in pe
+
+
+def test_expired_unlisted_leg_is_worth_zero_on_expiry_day():
+    D = _chain("calm", vol=0.08, seed=2)
+    r = b.simulate(D, "straddle_long", 7, 1.0, "expiry", 0.0)
+    assert 0.2 < np.mean([t > 0 for t in r["trades"]]) < 0.8     # a fair-priced straddle on a random walk is not a 90% winner

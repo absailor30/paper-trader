@@ -17,7 +17,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: data/nifty_opts.csv.gz
-          key: nse-fo-${{ github.run_id }}
-          restore-keys: nse-fo-
+          key: nse-fo-v2-${{ github.run_id }}
+          restore-keys: nse-fo-v2-
       - run: python -u scripts/nse_options_data.py
       - run: python -u scripts/nifty_options_backtest.py

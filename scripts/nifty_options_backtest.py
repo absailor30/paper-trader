@@ -78,7 +78,12 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
         for lg in tr["legs"]:
             px = ch.get(tr["exp"], {}).get((lg["k"], lg["t"]))
             if px is None:
-                px = (max(sp - lg["k"], 0) if lg["t"] == "CE" else max(lg["k"] - sp, 0)) if d >= tr["exp"] else lg["last"]
+                if d == tr["exp"] and tr["exp"] in ch:
+                    px = 0.0                    # expiry day: contracts that settled worthless are not listed
+                elif d >= tr["exp"]:
+                    px = max(sp - lg["k"], 0) if lg["t"] == "CE" else max(lg["k"] - sp, 0)    # expiry-day data missing: intrinsic at today's spot
+                else:
+                    px = lg["last"]
             lg["last"] = px
             tot += lg["side"] * px
         return tot

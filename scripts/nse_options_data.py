@@ -4,6 +4,7 @@ Columns: date, expiry, strike, typ, settle, oi, vol, lot, spot (spot = put-call-
 import csv
 import gzip
 import io
+import math
 import os
 import sys
 import time
@@ -45,20 +46,33 @@ def parse_rows(rows, d: date):
 
 
 def reduce_day(rows, d: date):
-    """Spot proxy from put-call parity on the nearest expiry, then keep near-the-money strikes and near expiries."""
+    """On an expiry day NSE puts the underlying's FINAL SETTLEMENT PRICE in SETTLE_PR of every expiring contract (not the option's price): we take that
+    as the day's spot and turn the expiring rows into intrinsic values. Otherwise spot comes from put-call parity (S = C - P + K*exp(-rT)) on the
+    nearest expiry with >= 3 days left. Keeps near-the-money strikes and near expiries."""
     live = [r for r in rows if r["expiry"] >= d and r["settle"] > 0]
-    if not live:
-        return []
-    near = min(r["expiry"] for r in live)
-    c = {r["strike"]: r["settle"] for r in live if r["expiry"] == near and r["typ"] == "CE"}
-    p = {r["strike"]: r["settle"] for r in live if r["expiry"] == near and r["typ"] == "PE"}
-    both = [k for k in c if k in p]
-    if not both:
-        return []
-    k = min(both, key=lambda x: abs(c[x] - p[x]))
-    spot = k + c[k] - p[k]
-    keep = [dict(r, date=d, spot=round(spot, 2)) for r in live if abs(r["strike"] / spot - 1) <= BAND and (r["expiry"] - d).days <= MAX_DAYS]
-    return keep
+    expiring = sorted(r["settle"] for r in rows if r["expiry"] == d)
+    if expiring:
+        spot = expiring[len(expiring) // 2]
+        fixed = []
+        for r in live:
+            if r["expiry"] == d:
+                iv = max(spot - r["strike"], 0.0) if r["typ"] == "CE" else max(r["strike"] - spot, 0.0)
+                r = dict(r, settle=iv)
+            fixed.append(r)
+        live = [r for r in fixed if r["settle"] > 0]
+    else:
+        exps = sorted({r["expiry"] for r in live if (r["expiry"] - d).days >= 3})
+        if not exps:
+            return []
+        near = exps[0]
+        c = {r["strike"]: r["settle"] for r in live if r["expiry"] == near and r["typ"] == "CE"}
+        p = {r["strike"]: r["settle"] for r in live if r["expiry"] == near and r["typ"] == "PE"}
+        both = [k for k in c if k in p]
+        if not both:
+            return []
+        k = min(both, key=lambda x: abs(c[x] - p[x]))
+        spot = k * math.exp(-0.07 * (near - d).days / 365) + c[k] - p[k]
+    return [dict(r, date=d, spot=round(spot, 2)) for r in live if abs(r["strike"] / spot - 1) <= BAND and (r["expiry"] - d).days <= MAX_DAYS]
 
 
 def fetch_day(d: date):
