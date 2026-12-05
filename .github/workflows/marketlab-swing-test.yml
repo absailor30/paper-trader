@@ -1,0 +1,23 @@
+name: market-lab swing test
+
+# Read-only, NO secrets. Runs third-party code (github.com/heysanjeevv/market-lab, MIT) pinned to a commit, on our own yfinance data,
+# and judges it with our 3-period + excess-over-buy-and-hold rule. Places no orders, touches no database.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Fetch market-lab at the reviewed commit
+        run: |
+          git clone https://github.com/heysanjeevv/market-lab.git /tmp/ml
+          git -C /tmp/ml checkout ba3f771802010285f248ab634fc5044daf1974ac
+      - name: Run the swing strategies on our data
+        run: PYTHONPATH=/tmp/ml:. python -u scripts/marketlab_swing_test.py
