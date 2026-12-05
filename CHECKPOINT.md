@@ -1709,3 +1709,8 @@ committed or pushed. Re-create or discard deliberately:
   classes (TSMOM, vol-managed TSMOM, 52w high, Bollinger rev/breakout,
   Keltner, MACD, short-term reversal, low-vol, RSI+trend).
 - `tests/test_rotation_backtest.py`: 3 new mocked tests (no network), 7/7 pass.
+
+### Momentum at Rs10,000 vs Rs1,00,000 (whole shares, real Indian costs, next-day trades; run on Actions)
+- Nifty 500 (460 stocks, survivorship-inflated): Rs1L passes 6/6 (costs 8-12%/yr). Rs10k passes only top5/top10 with Rs0 brokerage; with Rs20/order it fails (costs 19-31%/yr, P1 -3% to -40%).
+- Nifty 100 (96 stocks, less survivorship): 0/12 pass at either capital; last 3 years (P3) -8% to +33%, mostly behind benchmarks.
+- Verdict: edge exists only in the survivorship-prone universe; Rs10k is fee-killed unless brokerage is zero. Not adopted.
