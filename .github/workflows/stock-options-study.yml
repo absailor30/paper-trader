@@ -1,0 +1,18 @@
+name: stock options study (real NSE prices)
+
+# Read-only, NO secrets. Downloads NSE's public daily F&O bhavcopy files (all F&O stocks) and tests chart-signal option buying with fixed
+# reward:risk exits against random entries. Places no orders, touches no database.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -u scripts/stock_options_study.py
