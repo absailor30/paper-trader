@@ -1729,3 +1729,11 @@ committed or pushed. Re-create or discard deliberately:
 - Nifty: 0 robust. Best put_spread k1.25 30DTE hold-to-expiry passes 6/9, 2018 -10%, whole-lot versions mixed. Manage-exit variants mostly lose; 4 of them RUIN.
 - Bank Nifty: 2 of 24 pass all 9 runs (condor k1.25 30DTE manage; condor k2.0 45DTE hold) but neighbouring settings (k1.5, 45DTE) fail 0/9, so this looks like multiple-testing luck, not an edge. Weekly Bank Nifty expiry ended Nov 2024 (structure changed).
 - Lot-aware runs take 1 lot up to 10% account risk when the 5% budget is below one lot, which doubles risk and inflates returns; real small-account sizing is coarse. Verdict: not adopted; no live options-selling build.
+
+### Chart-signal option BUYING with fixed reward:risk exits (user's 1:3 idea), real NSE prices 2018-2026 (`scripts/options_signal_rr_test.py`)
+- Signals on index close: EMA20/50 cross, MACD cross, 20-day breakout, RSI(14) pullback with 200-SMA trend; RANDOM entries as control. Calls/puts ~30DTE, ATM or 2% ITM, stop -R / target +2R or +3R (R 20/25/33%), time exit 7 days before expiry, 2% account risk/trade, slippage 1 and 2 pts.
+- Random entries: avg -0.30R (Nifty) / -0.34R (Bank Nifty) per trade, 0 of 72 pass -> exits alone do not make money.
+- MACD and breakout: lose on both indices (worse than or equal to random).
+- NIFTY RSI pullback: 12 of 12 exit variants PASS (positive all 3 periods, DD ~-10 to -14%), avg +0.3R to +1.2R/trade, best -25%/+75% ATM (+9%, +16%, +25% per period, win 45%). Only ~22 trades in 9 years.
+- Same RSI pullback on BANK NIFTY: 0 of 12 pass (avg about 0R). EMA20/50 Nifty: 2 of 12 pass.
+- Status: first real candidate, NOT proven (tiny sample, fails on Bank Nifty). Next: out-of-sample on F&O stock options from the same bhavcopy, and/or forward paper tracking.
