@@ -18,6 +18,8 @@ def test_parse_old_and_new_formats():
             "OpnIntrst": "14400", "TtlTradgVol": "273", "NewBrdLotQty": "75"}, {"FinInstrmTp": "IDO", "TckrSymb": "BANKNIFTY", "XpryDt": "2025-01-23",
             "StrkPric": "1", "OptnTp": "PE", "SttlmPric": "1", "OpnIntrst": "1", "TtlTradgVol": "1", "NewBrdLotQty": "30"}]
     o, n = dl.parse_rows(old, date(2023, 1, 3)), dl.parse_rows(new, date(2025, 1, 2))
+    nb = dl.parse_rows(new, date(2025, 1, 2), ("NIFTY", "BANKNIFTY"))
+    assert {r["sym"] for r in nb} == {"NIFTY", "BANKNIFTY"}
     assert len(o) == 1 and o[0]["strike"] == 18000 and o[0]["expiry"] == date(2023, 1, 5)
     assert len(n) == 1 and n[0]["typ"] == "PE" and n[0]["lot"] == "75"
 

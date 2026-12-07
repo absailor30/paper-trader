@@ -69,9 +69,11 @@ def _legs(strat, ch, sp, k, w=0.5):
     return legs, st
 
 
-def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp=0.5, sl=1.0):
+def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp=0.5, sl=1.0, lot=None, start=0, max_lot_risk=0.10):
+    """lot=None: fractional units sized to the risk budget. lot=N: whole lots only; if the budget is below one lot's max loss, take ONE lot only when
+    that loss is <= max_lot_risk of the account, otherwise skip the trade (counted in 'skipped')."""
     days, chain, spot = D["days"], D["chain"], D["spot"]
-    cash, trade, eq, trades, costs = float(capital), None, [], [], 0.0
+    cash, trade, eq, trades, costs, skipped = float(capital), None, [], [], 0.0, 0
 
     def mark(tr, ch, sp, d):
         tot = 0.0
@@ -88,7 +90,7 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
             tot += lg["side"] * px
         return tot
 
-    for d in days:
+    for di, d in enumerate(days):
         ch, sp = chain[d], spot[d]
         if trade:
             m = mark(trade, ch, sp, d)
@@ -111,7 +113,7 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
                 costs += c
                 trades.append((cash - trade["cash0"]) / trade["cash0"])
                 trade = None
-        if trade is None and d != days[-1] and cash >= 0.2 * capital:      # below 20% of the starting account = ruined, stop trading
+        if trade is None and di >= start and d != days[-1] and cash >= 0.2 * capital:      # below 20% of the starting account = ruined, stop trading
             cands = [(e, (e - d).days) for e in ch if (e - d).days >= max(3, 0.6 * dte)]
             if cands:
                 e = min(cands, key=lambda x: abs(x[1] - dte))[0]
@@ -135,6 +137,18 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
                             maxloss = max(wp, wc) - net
                         if maxloss > 0:
                             qty = cash * risk / maxloss
+                            if lot:
+                                lots = int(qty // lot)
+                                if lots < 1:
+                                    if maxloss * lot <= max_lot_risk * cash:
+                                        lots = 1
+                                    else:
+                                        skipped += 1
+                                        lots = 0
+                                qty = lots * lot
+                            if qty <= 0:
+                                eq.append(cash)
+                                continue
                             c = sum(leg_cost(qty * f, "BUY" if s > 0 else "SELL") for (_, _, s), f in zip(legs, fills))
                             cash0 = cash
                             cash += qty * net - c
@@ -147,7 +161,7 @@ def simulate(D, strat, dte, k, exit_rule, slip, risk=0.05, capital=100_000.0, tp
             val += trade["qty"] * sum(lg["side"] * lg["last"] for lg in trade["legs"])
         eq.append(val)
     years = max((days[-1] - days[0]).days / 365.25, 1e-9)
-    return {"curve": pd.Series(eq, index=days), "trades": trades, "cost_pct_yr": costs / capital / years * 100}
+    return {"curve": pd.Series(eq, index=days), "trades": trades, "cost_pct_yr": costs / capital / years * 100, "skipped": skipped}
 
 
 def run_grid(D, nf, strats=("condor", "put_spread", "straddle_long"), dtes=(7, 30), ks=(1.0, 1.5), exits=("expiry", "manage"), slips=(1.0, 2.0)):

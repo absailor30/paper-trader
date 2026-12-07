@@ -1,0 +1,29 @@
+name: options spread study (real NSE prices)
+
+# Read-only, NO secrets. Downloads NSE's public F&O bhavcopy (Nifty + Bank Nifty options) and stress-tests far-out defined-risk premium selling.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: data/index_opts.csv.gz
+          key: nse-idx-v1-${{ github.run_id }}
+          restore-keys: nse-idx-v1-
+      - run: python -u scripts/nse_options_data.py
+      - run: python -u scripts/options_spread_study.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: index-opts-data
+          path: data/index_opts.csv.gz
+          retention-days: 7

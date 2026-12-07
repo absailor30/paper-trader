@@ -1,4 +1,4 @@
-"""Download NSE's free daily F&O bhavcopy (real settlement prices) and keep only NIFTY index options near the money -> data/nifty_opts.csv.gz.
+"""Download NSE's free daily F&O bhavcopy (real settlement prices) and keep only NIFTY and BANKNIFTY index options near the money -> data/index_opts.csv.gz.
 Old format (<= 2024-07-05) and new UDiFF format (after) are both parsed. Incremental: dates already in the file are skipped.
 Columns: date, expiry, strike, typ, settle, oi, vol, lot, spot (spot = put-call-parity proxy of that day, from the nearest expiry)."""
 import csv
@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 
 OLD = "https://nsearchives.nseindia.com/content/historical/DERIVATIVES/{y}/{mon}/fo{dd}{mon}{y}bhav.csv.zip"
 NEW = "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{ymd}_F_0000.csv.zip"
-OUT = "data/nifty_opts.csv.gz"
+OUT = "data/index_opts.csv.gz"
 CUTOVER = date(2024, 7, 5)          # last day served in the old format that we use
 BAND, MAX_DAYS = 0.12, 50           # keep strikes within +-12% of spot and expiries within 50 days
 
@@ -27,19 +27,22 @@ def url_for(d: date) -> str:
     return NEW.format(ymd=d.strftime("%Y%m%d"))
 
 
-def parse_rows(rows, d: date):
-    """rows: iterable of csv dict rows from either format -> list of dicts for NIFTY index options."""
+SYMS = ("NIFTY", "BANKNIFTY")
+
+
+def parse_rows(rows, d: date, syms=("NIFTY",)):
+    """rows: iterable of csv dict rows from either format -> list of dicts for index options of the given symbols."""
     out = []
     for r in rows:
         if r.get("INSTRUMENT") is not None:                         # old format
-            if r["INSTRUMENT"] != "OPTIDX" or r["SYMBOL"] != "NIFTY":
+            if r["INSTRUMENT"] != "OPTIDX" or r["SYMBOL"] not in syms:
                 continue
-            out.append({"expiry": datetime.strptime(r["EXPIRY_DT"], "%d-%b-%Y").date(), "strike": float(r["STRIKE_PR"]), "typ": r["OPTION_TYP"],
+            out.append({"sym": r["SYMBOL"], "expiry": datetime.strptime(r["EXPIRY_DT"], "%d-%b-%Y").date(), "strike": float(r["STRIKE_PR"]), "typ": r["OPTION_TYP"],
                         "settle": float(r["SETTLE_PR"]), "oi": float(r["OPEN_INT"] or 0), "vol": float(r["CONTRACTS"] or 0), "lot": ""})
         else:                                                       # new UDiFF format
-            if r.get("FinInstrmTp") != "IDO" or r.get("TckrSymb") != "NIFTY":
+            if r.get("FinInstrmTp") != "IDO" or r.get("TckrSymb") not in syms:
                 continue
-            out.append({"expiry": datetime.strptime(r["XpryDt"], "%Y-%m-%d").date(), "strike": float(r["StrkPric"]), "typ": r["OptnTp"],
+            out.append({"sym": r["TckrSymb"], "expiry": datetime.strptime(r["XpryDt"], "%Y-%m-%d").date(), "strike": float(r["StrkPric"]), "typ": r["OptnTp"],
                         "settle": float(r["SttlmPric"] or 0), "oi": float(r["OpnIntrst"] or 0), "vol": float(r["TtlTradgVol"] or 0),
                         "lot": r.get("NewBrdLotQty", "")})
     return out
@@ -83,7 +86,8 @@ def fetch_day(d: date):
             raw = urllib.request.urlopen(req, timeout=60).read()
             z = zipfile.ZipFile(io.BytesIO(raw))
             rows = csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8"))
-            return d, reduce_day(parse_rows(rows, d), d), None
+            allr = parse_rows(rows, d, SYMS)
+            return d, [x for sy in SYMS for x in reduce_day([r for r in allr if r["sym"] == sy], d)], None
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 return d, [], "missing" if e.code == 404 else "blocked"
@@ -100,6 +104,8 @@ def main(start=date(2018, 1, 1), out=OUT):
     if os.path.exists(out):
         with gzip.open(out, "rt") as f:
             old_rows = list(csv.DictReader(f))
+        for r in old_rows:
+            r.setdefault("sym", "NIFTY")
         have = {r["date"] for r in old_rows}
     today = date.today()
     days = [start + timedelta(n) for n in range((today - start).days + 1)]
@@ -115,9 +121,9 @@ def main(start=date(2018, 1, 1), out=OUT):
                 print(f"  {n}/{len(days)} {time.time() - t0:.0f}s rows {len(rows)}", flush=True)
     if bad and sum(bad.values()) > 0.2 * len(days):
         sys.exit(f"too many download failures: {bad}")
-    cols = ["date", "expiry", "strike", "typ", "settle", "oi", "vol", "lot", "spot"]
+    cols = ["sym", "date", "expiry", "strike", "typ", "settle", "oi", "vol", "lot", "spot"]
     allrows = old_rows + [{k: (v.isoformat() if isinstance(v, date) else v) for k, v in r.items()} for r in rows]
-    allrows.sort(key=lambda r: (r["date"], r["expiry"], float(r["strike"]), r["typ"]))
+    allrows.sort(key=lambda r: (r.get("sym", "NIFTY"), r["date"], r["expiry"], float(r["strike"]), r["typ"]))
     with gzip.open(out, "wt", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
