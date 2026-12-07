@@ -1737,3 +1737,9 @@ committed or pushed. Re-create or discard deliberately:
 - NIFTY RSI pullback: 12 of 12 exit variants PASS (positive all 3 periods, DD ~-10 to -14%), avg +0.3R to +1.2R/trade, best -25%/+75% ATM (+9%, +16%, +25% per period, win 45%). Only ~22 trades in 9 years.
 - Same RSI pullback on BANK NIFTY: 0 of 12 pass (avg about 0R). EMA20/50 Nifty: 2 of 12 pass.
 - Status: first real candidate, NOT proven (tiny sample, fails on Bank Nifty). Next: out-of-sample on F&O stock options from the same bhavcopy, and/or forward paper tracking.
+
+### Out-of-sample: same chart-signal option buying on ALL NSE F&O stocks (364 stocks, 2018-2026, real prices; `scripts/stock_options_study.py`)
+- RSI pullback: 3,500 trades, -0.19R to -0.30R/trade at 1% slippage, -0.29R to -0.43R at 3%; negative in every period; WORSE than random entries (-0.27R avg).
+- EMA20/50: -0.03R to -0.16R (1%) / -0.15R to -0.31R (3%); no variant passes. Random: 0/16 pass.
+- Portfolio at 1% risk/trade: every signal goes to ~zero. Only 19% of trades even fit Rs1L as one whole lot (median premium per lot Rs28k).
+- Verdict: the Nifty RSI-pullback pass (22 trades) was a fluke. Chart-signal option buying with 1:2/1:3 exits has no edge here. Options hunt closed.
