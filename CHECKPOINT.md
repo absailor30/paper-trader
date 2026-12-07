@@ -1724,3 +1724,8 @@ committed or pushed. Re-create or discard deliberately:
 - 40 variants (iron condor, put credit spread, long straddle control; 7 vs 30 DTE; k 1.0/1.5; expiry vs 50%/100% manage; slippage 1 vs 2 pts; risk 5%/trade).
 - Result: 0 robust. Only 1 of 40 passes (condor 30DTE k1.5 manage, slip 1pt) and it fails at slip 2pt. Weekly (7DTE) selling blows up (RUIN) in 10 of 24 variants. Long straddle loses in every variant (-5% to -30% per period). 2018-2020 (Covid) hurts every seller.
 - Selling at 30DTE far out (k1.5) is positive in 2021-2026 (+5% to +130% per period) but slightly negative/flat in 2018-2020. Fractional lots assumed; real Nifty lot = 65.
+
+### Options spread study: Nifty + Bank Nifty, 24 configs each x 9 runs (slippage 1/2/3pt x start offsets), real NSE prices
+- Nifty: 0 robust. Best put_spread k1.25 30DTE hold-to-expiry passes 6/9, 2018 -10%, whole-lot versions mixed. Manage-exit variants mostly lose; 4 of them RUIN.
+- Bank Nifty: 2 of 24 pass all 9 runs (condor k1.25 30DTE manage; condor k2.0 45DTE hold) but neighbouring settings (k1.5, 45DTE) fail 0/9, so this looks like multiple-testing luck, not an edge. Weekly Bank Nifty expiry ended Nov 2024 (structure changed).
+- Lot-aware runs take 1 lot up to 10% account risk when the 5% budget is below one lot, which doubles risk and inflates returns; real small-account sizing is coarse. Verdict: not adopted; no live options-selling build.
