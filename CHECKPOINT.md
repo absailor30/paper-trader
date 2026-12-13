@@ -1743,3 +1743,10 @@ committed or pushed. Re-create or discard deliberately:
 - EMA20/50: -0.03R to -0.16R (1%) / -0.15R to -0.31R (3%); no variant passes. Random: 0/16 pass.
 - Portfolio at 1% risk/trade: every signal goes to ~zero. Only 19% of trades even fit Rs1L as one whole lot (median premium per lot Rs28k).
 - Verdict: the Nifty RSI-pullback pass (22 trades) was a fluke. Chart-signal option buying with 1:2/1:3 exits has no edge here. Options hunt closed.
+
+### RSI(2) pullback on SHARES vs random entries (`scripts/rsi2_pullback_test.py`, real data 2014-2026)
+- Rule: close > SMA200 and RSI(2) < 5 or 10 -> buy next open; sell next open after close > SMA5 (or RSI(2) > 70). Control: 200 random-entry draws on the same eligible days, same exits.
+- US stocks (24) and Nifty 100 stocks (96): ALL 4 variants PASS. Beat 100% of random draws, positive in every period. Nifty 100: +0.20% to +0.44% net per trade (random about -0.08% to +0.05%), 3,700-7,000 trades. US: +0.24% to +0.44% (random +0.05% to +0.19%).
+- Single indices (SPY, QQQ, DIA, IWM, Nifty, Bank Nifty): mixed (6 of 24 pass), and compounded returns far BELOW buy & hold because the money is in cash ~90% of the time.
+- Survivorship affects both signal and random equally (same stocks), so the edge vs random is credible; absolute returns are inflated.
+- Not yet checked: portfolio-level return/drawdown at Rs1L with whole shares, fixed Rs15.93 DP charge per sell, overlapping signals. Next step before any live use.
