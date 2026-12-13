@@ -1,0 +1,17 @@
+name: rsi2 pullback test
+
+# Read-only, NO secrets. RSI(2) pullback on shares (US ETFs/stocks, Nifty indices/stocks) vs random entries on real data.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -u scripts/rsi2_pullback_test.py
