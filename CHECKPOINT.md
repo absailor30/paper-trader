@@ -1750,3 +1750,8 @@ committed or pushed. Re-create or discard deliberately:
 - Single indices (SPY, QQQ, DIA, IWM, Nifty, Bank Nifty): mixed (6 of 24 pass), and compounded returns far BELOW buy & hold because the money is in cash ~90% of the time.
 - Survivorship affects both signal and random equally (same stocks), so the edge vs random is credible; absolute returns are inflated.
 - Not yet checked: portfolio-level return/drawdown at Rs1L with whole shares, fixed Rs15.93 DP charge per sell, overlapping signals. Next step before any live use.
+
+### Short-term pullback rules as a real portfolio (`scripts/rsi2_portfolio_test.py`, 2015-2026)
+- INDIA Nifty 100: 0 of 20 pass. Rs10k is fee-killed (-40% CAGR). Rs1L best = rsi2_70 5 slots, CAGR +3.9% with DD -34% vs Nifty +46/+43/+53% per period. Verified it is costs, not a bug: same rule at zero cost = +7.6% CAGR; real costs (STT 0.1% each side dominates) ~7-9%/yr of capital at ~230 trades/yr.
+- US 24 stocks, fractional, $100 and $1,000: 8 of 8 PASS (positive all periods, DD -9% to -22%). Best IBS rule: CAGR +9 to +11%, DD -17 to -22%. RSI2 variants: CAGR +3 to +6%. All BELOW SPY buy & hold (+61/+44/+89% per period, ~13%/yr, DD -34%) but with lower drawdowns.
+- Verdict: real edge, small. India: costs eat it. US: works but trails simply holding SPY. No tested rule beats buy & hold after costs.
