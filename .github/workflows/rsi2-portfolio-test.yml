@@ -1,0 +1,17 @@
+name: rsi2 portfolio test
+
+# Read-only, NO secrets. Short-term pullback rules as a real small-account portfolio (whole shares, real costs) on Nifty 100 and US stocks.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -u scripts/rsi2_portfolio_test.py
