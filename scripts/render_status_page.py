@@ -75,7 +75,37 @@ def summary_tile(key, label, data, cls='tile'):
     return (f"<div class='{cls}'><div class='tl'>{label}</div>"
             f"<div class='tv'>{money(ccy, data['total_value'])} <span class='{_cls(ret)}'>{pct(ret)}</span></div>"
             f"<div class='ts'>{len(data['positions'])} open &middot; realized "
-            f"<span class='{_cls(data.get('realized_pnl', 0.0))}'>{money(ccy, data.get('realized_pnl', 0.0))}</span></div></div>")
+            f"<span class='{_cls(data.get('realized_pnl', 0.0))}'>{money(ccy, data.get('realized_pnl', 0.0))}</span></div>"
+            f"{vs_line(data.get('vs_market'))}</div>")
+
+
+def vs_line(vs):
+    """One line: market over the same dates, and the account's gap to it."""
+    if not vs or vs.get("bench_pct") is None:
+        return ""
+    d = vs.get("diff_pts")
+    gap = (f" &middot; <span class='{_cls(d)}'>{'ahead' if d >= 0 else 'behind'} by {abs(d):.1f} pts</span>" if d is not None else "")
+    return (f"<div class='ts'>vs {_html.escape(vs['label'])} since {_html.escape(vs['start'])}: "
+            f"<span class='{_cls(vs['bench_pct'])}'>{pct(vs['bench_pct'])}</span>{gap}</div>")
+
+
+def vs_block(vs):
+    """Per-trade post-mortem: what the market did while each trade was held, and what the pick added."""
+    if not vs or not vs.get("trades"):
+        return ""
+    rows = "".join(
+        f"<div class='h'><div class='l'><span class='dim'>{_html.escape(t['entry_date'])} &rarr; {_html.escape(t['exit_date'])}</span>"
+        f"<span class='{_cls(t['edge_pts'])}'>edge {t['edge_pts']:+.1f} pts</span></div>"
+        f"<div class='l'><span class='sym'>{_html.escape(t['symbol'])}</span>"
+        f"<span class='dim'>trade <span class='{_cls(t['pnl_pct'])}'>{pct(t['pnl_pct'])}</span> &middot; market "
+        f"<span class='{_cls(t['market_pct'])}'>{pct(t['market_pct'])}</span></span></div></div>"
+        for t in reversed(vs["trades"]))
+    ae, bs = vs.get("avg_edge_pts"), vs.get("beat_market_share")
+    head = (f"Why trades won or lost &mdash; avg edge <span class='{_cls(ae)}'>{ae:+.1f} pts</span>, "
+            f"{bs:.0f}% beat the market ({len(vs['trades'])})") if ae is not None else "Why trades won or lost"
+    note = ("<div class='sub'>edge = trade % minus what the market did over the same days. Negative edge on a winning trade means the market "
+            "carried it; positive edge on a losing trade means the pick held up better than the market.</div>")
+    return f"<details class='fold'><summary>{head}</summary>{note}{rows}</details>"
 
 
 def holdings_block(ccy, positions, day):
@@ -136,6 +166,7 @@ def market_card(key, label, data, day=None):
       <div class="sub">cash {money(ccy, data['capital'])} &middot; in positions {money(ccy, data['positions_value'])}
         &middot; {data.get('num_closed', 0)} closed &middot; {data['win_rate']:.0f}% win{asof}</div>
       {holdings}
+      {vs_block(data.get('vs_market'))}
       <details class="fold" open><summary>Closed trades &mdash; realized <span class="{_cls(realized)}">{money(ccy, realized)}</span> ({len(closed)})</summary>{closed_rows}</details>
       <details><summary>Recent orders ({len(orders)})</summary>{order_rows}</details>
     </div>"""
@@ -277,6 +308,9 @@ def advisor_section(adv):
 
 def main():
     status = json.load(sys.stdin)
+    for k, vs in (status.get("VS_MARKET") or {}).items():
+        if vs and isinstance(status.get(k), dict):
+            status[k]["vs_market"] = vs
     now_utc = datetime.now(timezone.utc)
     now = to_ist(now_utc.strftime("%Y-%m-%d %H:%M"))
     now_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")

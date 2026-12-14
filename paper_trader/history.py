@@ -25,7 +25,11 @@ def history_view(trader: PaperTrader, limit: int = 15) -> Dict[str, Any]:
         "commission": o.get("commission", 0.0), "strategy": o.get("strategy", ""),
         "pnl": o.get("pnl"), "pnl_pct": o.get("pnl_pct"),  # set on SELL orders only
     } for o in reversed(trader.orders) if o.get("status") == "FILLED"][:300]
+    filled = [o for o in trader.orders if o.get("status") == "FILLED"]
     return {
+        "first_order": str(min(o["timestamp"] for o in filled))[:10] if filled else None,
+        "all_closed": [{"symbol": t["symbol"], "entry_date": str(t["entry_time"])[:10], "exit_date": str(t["exit_time"])[:10],
+                        "pnl_pct": t["pnl_pct"], "strategy": t["strategy"]} for t in hist],
         "executed": executed,
         "closed_trades": closed,
         "realized_pnl": sum(t["pnl"] for t in hist),

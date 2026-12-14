@@ -241,6 +241,8 @@ def main():
             "ADVISOR": __import__("paper_trader.advisor", fromlist=["x"]).view(
                 load_state("advisor_log"), load_state("market_watch")),
         }
+        from paper_trader.benchmark import all_compare
+        result["VS_MARKET"] = all_compare(result)
         print(json.dumps(result, indent=2, default=str))
         return
 
