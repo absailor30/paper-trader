@@ -1,0 +1,22 @@
+name: market-neutral strategies test
+
+# Read-only, NO secrets. Public Binance archive (data.binance.vision) + Yahoo daily data. Funding carry, market making, hedged pullback.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Funding carry (long spot + short perpetual)
+        run: python -u scripts/funding_carry_test.py
+      - name: Hedged US pullback (longs + SPY short)
+        run: python -u scripts/hedged_pullback_test.py
+      - name: Market making (quote both sides, Virtu-style)
+        run: python -u scripts/market_making_test.py

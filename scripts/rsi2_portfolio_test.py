@@ -60,7 +60,7 @@ def simulate(f, rule, capital, slots, market="IN", brokerage=0.0, fractional=Fal
     E, X, S = entry.values, exit_.values, score.values
     cost = (lambda v, side: order_cost(v, side, brokerage)) if market == "IN" else us_cost
     dates = f["close"].index
-    cash, pos, eq, costs, ntr = float(capital), {}, [], 0.0, 0            # pos: col -> [shares, entry_index]
+    cash, pos, eq, costs, ntr, inv = float(capital), {}, [], 0.0, 0, []   # pos: col -> [shares, entry_index]
     last = np.where(np.isfinite(C[0]), C[0], np.nan)
     for t in range(first, len(dates)):
         o = O[t]
@@ -92,10 +92,12 @@ def simulate(f, rule, capital, slots, market="IN", brokerage=0.0, fractional=Fal
                     ntr += 1
                     pos[j] = [sh, t]
         last = np.where(np.isfinite(C[t]), C[t], last)
-        eq.append(cash + sum(sh * last[j] for j, (sh, _) in pos.items()))
+        held = sum(sh * last[j] for j, (sh, _) in pos.items())
+        inv.append(held)
+        eq.append(cash + held)
     curve = pd.Series(eq, index=dates[first:])
     yrs = max((dates[-1] - dates[first]).days / 365.25, 1e-9)
-    return {"curve": curve, "trades": ntr, "trades_yr": ntr / yrs, "cost_pct_yr": costs / capital / yrs * 100,
+    return {"curve": curve, "invested": pd.Series(inv, index=dates[first:]), "trades": ntr, "trades_yr": ntr / yrs, "cost_pct_yr": costs / capital / yrs * 100,
             "cagr": ((curve.iloc[-1] / capital) ** (1 / yrs) - 1) * 100, "dd": float((curve / curve.cummax() - 1).min() * 100)}
 
 
