@@ -74,6 +74,7 @@ def main():
     retry_parser.add_argument("--symbol", required=True)
 
     sub.add_parser("commodities")
+    sub.add_parser("carry")
     sub.add_parser("options")
     advise_plan = sub.add_parser("advise-plan")
     advise_plan.add_argument("--out", required=True)
@@ -207,6 +208,15 @@ def main():
         print(json.dumps(OptionsBot().run_cycle(), indent=2, default=str))
         return
 
+    if args.command == "carry":
+        from paper_trader import carry
+        from paper_trader.notify import send_telegram_message
+        from paper_trader.persistence.state_store import load_state, save_state
+        out = carry.run_cycle(load_state(carry.STATE_KEY), notify=send_telegram_message)
+        save_state(carry.STATE_KEY, out["state"])
+        print(json.dumps({k: v for k, v in out.items() if k != "state"}, indent=2, default=str))
+        return
+
     if args.command == "commodities":
         from paper_trader.commodities_orchestrator import CommoditiesBot
         logger.info(f"AUTO_EXECUTE={settings.auto_execute}")
@@ -241,6 +251,10 @@ def main():
             "ADVISOR": __import__("paper_trader.advisor", fromlist=["x"]).view(
                 load_state("advisor_log"), load_state("market_watch")),
         }
+        from paper_trader import carry
+        result["CARRY"] = carry.status(load_state(carry.STATE_KEY))
+        if result["CARRY"] is None:
+            result.pop("CARRY")
         from paper_trader.benchmark import all_compare
         result["VS_MARKET"] = all_compare(result)
         print(json.dumps(result, indent=2, default=str))

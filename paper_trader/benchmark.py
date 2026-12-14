@@ -13,6 +13,7 @@ BENCH = {
     "INDIA": (["^NSEI"], "Nifty 50"),
     "CRYPTO": (["BTC-USD"], "Bitcoin"),
     "COMMODITIES": (None, "its commodity funds, equal weight"),
+    "CARRY": (["BTC-USD"], "Bitcoin (for contrast: carry is market-neutral)"),
 }
 
 

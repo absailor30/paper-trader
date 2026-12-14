@@ -27,7 +27,7 @@ def to_ist(text, suffix=True):
     return dt.strftime("%Y-%m-%d %H:%M") + (" IST" if suffix else "")
 
 
-CCY = {"CRYPTO": "$", "US": "$", "INDIA": "₹", "COMMODITIES": "$", "OPTIONS": "$"}
+CCY = {"CRYPTO": "$", "US": "$", "INDIA": "₹", "COMMODITIES": "$", "OPTIONS": "$", "CARRY": "$"}
 
 
 def _indian_group(n: float) -> str:
@@ -142,6 +142,12 @@ def market_card(key, label, data, day=None):
     holdings = holdings_block(ccy, data["positions"], day or {})
     closed = data.get("closed_trades", [])
     asof = f" &middot; prices as of {_html.escape(str(data['prices_as_of']))}" if data.get("prices_as_of") else ""
+    if key == "CARRY":
+        fd = data.get("avg_funding_day") or {}
+        need = data.get("need_per_day") or 0
+        live = " &middot; ".join(f"{c} 7d funding {v * 100:.4f}%/day ({'ON' if v > need else 'off'})" for c, v in fd.items() if v is not None)
+        asof += (f" &middot; funding collected {money(ccy, data.get('funding_total', 0.0))}, fees {money(ccy, data.get('fees_total', 0.0))}"
+                 f" &middot; needs &gt; {need * 100:.4f}%/day to open" + (f" &middot; {live}" if live else ""))
     orders = data.get("recent_orders", [])
     closed_rows = "".join(
         f"<div class='h'><div class='l'><span class='dim'>Sold {_html.escape(t['exit_date'])} &bull; Avg. {t['entry_price']:,.2f}</span>"
@@ -344,7 +350,7 @@ def main():
     ref = os.environ.get("GITHUB_REF_NAME", "rebuild/v2")
     accounts = [(k, label, status[k]) for k, label in
                 [("US", "US Stocks"), ("INDIA", "India Stocks"), ("CRYPTO", "Crypto — Binance spot"),
-                 ("COMMODITIES", "Commodities — rotation top 3")] if k in status]
+                 ("COMMODITIES", "Commodities — rotation top 3"), ("CARRY", "Crypto carry — market-neutral")] if k in status]
     accounts += [(k, f"Jev (AI) — {k}", data) for k, data in status.get("JEV", {}).items()]
     advisor_html = advisor_section(status.get("ADVISOR"))
     watch_html = watch_section(status.get("WATCH")) + (f"<div class='grid sbgrid'>{advisor_html}</div>" if advisor_html else "")

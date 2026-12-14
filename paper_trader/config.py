@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     options_stop_pct: float = -50.0          # exit when the premium is down this much
     options_take_profit_pct: float = 100.0
     options_exit_dte: int = 7                # close before expiry week
+    carry_capital: float = 1000.0        # funding-carry paper account (market-neutral BTC/ETH spot long + perp short)
     commodities_capital: float = 100.0   # separate paper account, funded like the others (small on purpose)
 
     # Risk parameters
