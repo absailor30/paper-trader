@@ -285,7 +285,33 @@ def watch_section(watch, labels=None, scoreboard=True, note=""):
     return (f"<div class='chips'>{''.join(chips)}</div>"
             f"<div class='asof'>{_html.escape(note) or 'every symbol, held or not'} &middot; refreshed {_html.escape(to_ist(watch.get('generated')))}</div>"
             f"<div class='grid'>{''.join(blocks)}</div>"
-            f"<div class='grid sbgrid'>{scoreboard_html}</div>")
+            f"<div class='grid sbgrid'>{scoreboard_html}</div>"
+            f"{learning_section(watch.get('postmortem'), labels) if scoreboard else ''}")
+
+
+def learning_section(pm, labels):
+    """'What the bot is learning': forward results of logged signals grouped by the market conditions at the time of the signal."""
+    if not pm:
+        return ""
+    cards = []
+    for key, block in pm.items():
+        if not block.get("rows"):
+            continue
+        rows = "".join(
+            f"<tr><td>{_html.escape(r['condition'])}</td><td class='num'>{r['n']}</td>"
+            f"<td class='num {_cls(r['avg_ret'])}'>{pct(r['avg_ret'])}</td><td class='num'>{r['pct_up']:.0f}%</td>"
+            f"<td class='{'bad' if r['verdict'].startswith('LOSING') else 'good' if r['verdict'].startswith('winning') else 'dim'}'>"
+            f"{_html.escape(r['verdict'])}</td></tr>"
+            for r in sorted(block["rows"], key=lambda r: (r["dimension"], r["condition"])))
+        cards.append(f"<div class='card'><div class='head'><h2>{labels.get(key, key)}: what the signals are teaching</h2>"
+                     f"<span class='dim'>{block['signals']} signals, avg {pct(block.get('avg_ret'))}</span></div>"
+                     f"<table><thead><tr><th>Condition when the signal fired</th><th class='num'>n</th><th class='num'>Avg since</th>"
+                     f"<th class='num'>% up</th><th>Verdict</th></tr></thead><tbody>{rows}</tbody></table></div>")
+    if not cards:
+        return ""
+    note = ("<div class='asof'>A condition is called winning or losing only after 100 signals AND a clear statistical difference from the "
+            "market's other signals. Until then the bot keeps collecting: a handful of trades proves nothing.</div>")
+    return f"{note}<div class='grid sbgrid'>{''.join(cards)}</div>"
 
 
 def advisor_section(adv):

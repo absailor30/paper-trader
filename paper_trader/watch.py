@@ -21,10 +21,34 @@ def _pct(a: float, b: float) -> Optional[float]:
     return (a / b - 1) * 100 if b else None
 
 
+def conditions(df: pd.DataFrame) -> Dict[str, str]:
+    """Plain-language market conditions of one symbol on its latest bar. Every logged signal carries these, so the post-mortem can later
+    say which conditions its signals did well or badly in."""
+    c = df["close"].astype(float)
+    tags: Dict[str, str] = {}
+    if len(c) > 200:
+        tags["trend"] = "above 200-day average" if c.iloc[-1] > c.rolling(200).mean().iloc[-1] else "below 200-day average"
+    if len(c) > 15:
+        d = c.diff()
+        up, dn = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean(), (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+        r = float(100 - 100 / (1 + up.iloc[-1] / dn.iloc[-1])) if dn.iloc[-1] > 0 else 100.0
+        tags["rsi14"] = "RSI < 30 (oversold)" if r < 30 else "RSI 30-50" if r < 50 else "RSI 50-70" if r < 70 else "RSI > 70 (overbought)"
+    if len(c) > 21:
+        v = float(c.pct_change().iloc[-20:].std() * (252 ** 0.5) * 100)
+        tags["volatility"] = "calm (< 20%/yr)" if v < 20 else "normal (20-40%/yr)" if v < 40 else "wild (> 40%/yr)"
+    if len(c) > 6:
+        m5 = (c.iloc[-1] / c.iloc[-6] - 1) * 100
+        tags["last_5_days"] = "fell > 5%" if m5 < -5 else "rose > 5%" if m5 > 5 else "moved < 5%"
+    if len(c) > 250:
+        tags["vs_52w_high"] = "within 5% of 52-week high" if c.iloc[-1] >= 0.95 * c.iloc[-252:].max() else "more than 5% below 52-week high"
+    return tags
+
+
 def base_row(symbol: str, df: pd.DataFrame, held: bool) -> dict:
     close = df["close"]
     price = float(close.iloc[-1])
     return {
+        "tags": conditions(df),
         "symbol": symbol, "price": price, "held": held, "bar_date": str(df.index[-1].date()),
         "d1": _pct(price, float(close.iloc[-2])) if len(close) > 1 else None,
         "d5": _pct(price, float(close.iloc[-6])) if len(close) > 5 else None,
@@ -90,6 +114,12 @@ def build(market: str, data: Dict[str, pd.DataFrame], held: set, strategy=None) 
         else:
             row["signal"] = donchian_state(df, strategy.entry_period, strategy.trend_filter_period)
         rows.append(row)
+    trends = [r["tags"].get("trend") for r in rows if r.get("tags", {}).get("trend")]
+    if trends:
+        up = sum(t.startswith("above") for t in trends) / len(trends)
+        mood = ("broad uptrend (> 60% above 200-day)" if up > 0.6 else "broad downtrend (< 40% above 200-day)" if up < 0.4 else "mixed market")
+        for r in rows:
+            r["tags"]["market"] = mood
     rows.sort(key=lambda r: (not r["held"], -(r["d1"] if r["d1"] is not None else -999)))
     return rows
 
@@ -161,7 +191,7 @@ def log_signals(watch: dict, log: Optional[dict]) -> dict:
             key, active = f"{market}:{r['symbol']}", is_active(r["signal"])
             if active and not log["active"].get(key):
                 log["entries"].append({"market": market, "symbol": r["symbol"], "date": r["bar_date"],
-                                       "price": r["price"], "signal": r["signal"]})
+                                       "price": r["price"], "signal": r["signal"], "tags": r.get("tags", {})})
             log["active"][key] = active
     log["entries"] = log["entries"][-5000:]
     return log
@@ -184,6 +214,40 @@ def scoreboard(log: Optional[dict], watch: dict) -> dict:
             "pct_positive": 100 * sum(1 for x in rets if x > 0) / len(rets) if rets else None,
             "avg_days": sum(days) / len(days) if days else None,
         }
+    return out
+
+
+MIN_SAMPLE = 100
+
+
+def postmortem(log: Optional[dict], watch: dict, min_n: int = MIN_SAMPLE) -> dict:
+    """Which entry conditions this market's signals did well or badly in, measured forward to the latest price.
+    A condition is only called winning/losing once it has `min_n` signals AND differs from the market's other signals by more than ~2
+    standard errors; until then it says how many samples it is still collecting (20 trades prove nothing)."""
+    out = {}
+    for market, block in watch["markets"].items():
+        last = {r["symbol"]: r["price"] for r in block["rows"]}
+        ents = [(e, (last[e["symbol"]] / e["price"] - 1) * 100) for e in (log or {}).get("entries", [])
+                if e["market"] == market and e["symbol"] in last and e.get("price") and e.get("tags")]
+        if not ents:
+            out[market] = {"signals": 0, "rows": []}
+            continue
+        allr = pd.Series([r for _, r in ents])
+        rows = []
+        for dim in sorted({k for e, _ in ents for k in e["tags"]}):
+            for val in sorted({e["tags"][dim] for e, _ in ents if dim in e["tags"]}):
+                ins = pd.Series([r for e, r in ents if e["tags"].get(dim) == val])
+                rest = pd.Series([r for e, r in ents if e["tags"].get(dim) != val])
+                n = len(ins)
+                if n < min_n or len(rest) < 10:
+                    verdict = f"collecting ({n}/{min_n})"
+                else:
+                    se = ((ins.var(ddof=1) / n) + (rest.var(ddof=1) / len(rest))) ** 0.5
+                    t = (ins.mean() - rest.mean()) / se if se > 0 else 0.0
+                    verdict = "LOSING condition" if t < -2 else "winning condition" if t > 2 else "no clear difference"
+                rows.append({"dimension": dim, "condition": val, "n": n, "avg_ret": float(ins.mean()), "pct_up": float((ins > 0).mean() * 100),
+                             "vs_rest": float(ins.mean() - rest.mean()) if len(rest) else None, "verdict": verdict})
+        out[market] = {"signals": len(ents), "avg_ret": float(allr.mean()), "rows": rows}
     return out
 
 
@@ -252,6 +316,7 @@ def run(digest: bool = False) -> dict:
     log = log_signals(watch, load_state(SIGNAL_KEY))
     save_state(SIGNAL_KEY, log)
     watch["scoreboard"] = scoreboard(log, watch)
+    watch["postmortem"] = postmortem(log, watch)
     save_state(STATE_KEY, watch)
     if digest:
         send_telegram_message(digest_text(watch))
